@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minigame da Barra de Espaço</title>
+<link rel="stylesheet" href="./assets/amarante.css">
+<style>
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  color-scheme: dark;
+  --cream: #f3ddb0;
+  --scene: image-set(url("./assets/corredor.webp") 1x, url("./assets/corredor@2.webp") 2x);
+  --button-art: image-set(url("./assets/botao-hud.webp") 1x, url("./assets/botao-hud@2.webp") 2x);
+  font-family: Amarante, Georgia, serif;
+  background: #17110d;
+  color: var(--cream);
+}
+@media (min-width: 1921px) { :root { --scene: url("./assets/corredor@2.webp") } }
+body {
+  margin: 0;
+  background:
+    linear-gradient(180deg, #0a07066e 0%, transparent 29%, transparent 60%, #070503ba 100%),
+    radial-gradient(ellipse at 50% 55%, #0b070423 18%, #06040393 100%),
+    var(--scene) center / cover no-repeat,
+    #1c1510;
+}
+main {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) auto minmax(64px, 1fr);
+  justify-items: center;
+  min-height: max(100svh, 350px);
+  isolation: isolate;
+  overflow: clip;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hud {
+  grid-row: 2;
+  display: grid;
+  justify-items: center;
+  width: min(86vw, clamp(320px, 50vw, 860px));
+  text-align: center;
+}
+.prompt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-top: clamp(26px, 9svh, 100px);
+}
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(132px, 23vmin, 188px);
+  height: clamp(49px, 8.6vmin, 72px);
+  padding: 0 0 .13em;
+  border: 1px solid #d7b27a;
+  border-radius: 9px;
+  background: linear-gradient(146deg, #513a25, #271c13 58%, #1a130e);
+  color: #fff0ce;
+  box-shadow:
+    inset 0 3px 10px #ffdc9c2c,
+    0 4px 0 #17100b, 0 5px 0 #86643dad,
+    0 9px 24px #0b0604a6, 0 0 28px #df9b4f46;
+  font: 400 clamp(1.2rem, 3.45vmin, 1.72rem)/1 Amarante, Georgia, serif;
+  letter-spacing: .13em;
+  text-shadow: 0 2px 3px #100906, 0 0 10px #ffd28060;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .09s ease-out, filter .14s ease-out;
+}
+.key::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #e2bc854f;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.key::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  width: 31%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #debd78ae, transparent);
+}
+.key:hover, .action:hover { filter: brightness(1.2) }
+.key:active, .key[data-pressed] { transform: translateY(3px); filter: brightness(1.32) }
+.key:focus-visible, .action:focus-visible { outline: 2px solid #fff1c2; outline-offset: 6px }
+.key:disabled { visibility: hidden }
+.meter { width: 100% }
+.timer {
+  margin: 0 0 clamp(9px, 1.8svh, 19px);
+  color: #ffdf9a;
+  font-size: clamp(1.6rem, 5vmin, 2.9rem);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  text-shadow: 0 2px 3px #0f0804, 0 0 18px #ffd18a4f;
+}
+.fraction, .unit { color: #ead0a0; font-size: .61em }
+.fraction { display: inline-block; min-width: 3.4ch; text-align: left }
+.unit { margin-left: .27em; font-size: .46em }
+.timer[data-urgent], main[data-mode="lost"] .timer { color: #ffb799 }
+.timer[data-urgent] .fraction { color: #f7bd9b }
+.track {
+  position: relative;
+  height: clamp(23px, 4.4vmin, 38px);
+  border: 1px solid #ecc88cc9;
+  background: linear-gradient(180deg, #0e0907, #261a12f2 58%, #120b07);
+  box-shadow:
+    0 0 0 3px #2d1c10e8, 0 0 0 4px #d9ac735e,
+    0 4px 16px #080402e0, 0 0 28px #df9e4c38,
+    inset 0 2px 8px #060302;
+}
+.track::before, .track::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: clamp(10px, 1.65vmin, 15px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #e2bf81b8;
+  background: linear-gradient(145deg, #d2a266, #754623 80%);
+  box-shadow: 0 0 10px #ffcb716b, inset 1px 1px #ffedd19c;
+}
+.track::before { left: 0 }
+.track::after { left: 100% }
+.fill {
+  display: block;
+  position: relative;
+  width: calc(var(--progress, 0) * 100%);
+  height: 100%;
+  opacity: min(1, calc(var(--progress, 0) * 35));
+  background: linear-gradient(180deg, #fff4cc, #f6c373 23%, #de9a42 57%, #9e5d2b);
+  box-shadow: 0 0 19px #ffc365b6, inset 0 1px #fff3cae0;
+}
+.fill::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(10px, 100%);
+  background: linear-gradient(90deg, transparent, #fff5c3);
+}
+main[data-mode="won"] .fill {
+  background: linear-gradient(180deg, #fff8d6, #ffcc6d 54%, #d69037);
+  box-shadow: 0 0 24px #ffc775ba, inset 0 1px #fff9dc;
+}
+.force {
+  margin: clamp(7px, 1.45svh, 16px) 0 0;
+  color: #ffe2a4;
+  font-size: clamp(1.45rem, 4.6vmin, 2.65rem);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.05;
+  text-shadow: 0 2px 3px #0d0804, 0 0 15px #e39e5270;
+}
+.force-unit { margin-left: .08em; color: #e5c48f; font-size: .7em }
+.hint {
+  margin: clamp(12px, 2.4svh, 25px) 0 0;
+  color: #eed7af;
+  font-size: clamp(.96rem, 2.2vmin, 1.14rem);
+  line-height: 1.3;
+  text-shadow: 0 2px 7px #090502, 0 0 12px #090502;
+}
+main[data-mode="won"] .hint, main[data-mode="lost"] .hint { visibility: hidden }
+.failure {
+  position: absolute;
+  margin: 0;
+  color: #ffd0ad;
+  font-size: clamp(1.75rem, 5vmin, 3.2rem);
+  line-height: 1;
+  text-shadow: 0 2px 3px #170904, 0 0 .5em #bf6b489e;
+}
+.actions {
+  grid-row: 3;
+  align-self: center;
+  z-index: 2;
+  padding: 9px 0 14px;
+}
+.action {
+  display: grid;
+  place-items: center;
+  width: clamp(188px, 28vw, 260px);
+  aspect-ratio: 590 / 132;
+  border: 1px solid #b3916088;
+  padding: 0 8px;
+  background: var(--button-art) center / 100% 100% no-repeat, linear-gradient(#191510, #060403);
+  color: #f9dfae;
+  font: 400 clamp(1.19rem, 2.7vmin, 1.54rem)/1 Amarante, Georgia, serif;
+  box-shadow: 0 4px 19px #090502bd;
+  text-shadow: 0 1px 5px #090603;
+  cursor: pointer;
+  transition: filter .16s ease-out;
+  touch-action: manipulation;
+}
+.victory {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: reveal-great .95s ease-out both;
+}
+.victory::before {
+  content: "";
+  position: absolute;
+  width: min(90vw, 680px);
+  aspect-ratio: 2.45;
+  background: radial-gradient(ellipse, #ffd18079, #dfa04935 38%, transparent 71%);
+}
+.victory-text {
+  position: relative;
+  color: #fff0b8;
+  font-size: clamp(3.3rem, 13vmin, 8.7rem);
+  line-height: 1;
+  text-shadow: 0 2px 3px #42280f, 0 0 .12em #ffd170, 0 0 .44em #ed9a4e;
+}
+.victory-text::before, .victory-text::after {
+  content: "";
+  position: absolute;
+  aspect-ratio: 1;
+  background: #fff0bd;
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+}
+.victory-text::before { width: .27em; left: -.27em; top: .04em }
+.victory-text::after { width: .18em; right: -.23em; bottom: .04em }
+@keyframes reveal-great {
+  0% { opacity: 0; transform: scale(.88) }
+  42% { opacity: 1; transform: scale(1.05) }
+  100% { opacity: 1; transform: scale(1) }
+}
+@media (max-height: 500px) {
+  main { grid-template-rows: minmax(0, 1fr) auto minmax(64px, 1fr) }
+  .prompt { margin-top: clamp(16px, 5.5svh, 26px) }
+  .hint { margin-top: 10px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key, .action { transition: none }
+  .victory { animation: none }
+}
+</style>
+</head>
+<body>
+<main id="game" data-mode="ready">
+  <h1 class="visually-hidden">Minigame da Barra de Espaço</h1>
+  <section class="hud" aria-label="Desafio da barra de espaço">
+    <div class="meter">
+      <p id="timer" class="timer" role="timer" aria-label="Tempo restante">
+        <span id="seconds">8</span><span id="fraction" class="fraction">,000</span><span class="unit">s</span>
+      </p>
+      <div id="track" class="track" role="progressbar" aria-label="Força" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="fill" aria-hidden="true"></span>
+      </div>
+      <p class="force" aria-hidden="true"><span id="force-value">0</span><span class="force-unit">%</span></p>
+    </div>
+    <div class="prompt">
+      <button id="space-key" class="key" type="button" aria-label="Espaço" aria-keyshortcuts="Space" aria-describedby="hint">SPACE</button>
+      <p id="failure" class="failure" hidden aria-hidden="true">Tempo esgotado</p>
+      <div id="victory" class="victory" hidden aria-hidden="true"><span class="victory-text">Great!</span></div>
+    </div>
+    <p id="hint" class="hint">Aperte Espaço ou toque no botão repetidamente.</p>
+  </section>
+  <p id="status" class="visually-hidden" role="status"></p>
+  <div class="actions">
+    <button id="replay" class="action" type="button" hidden>Continue</button>
+  </div>
+</main>
+<audio id="tap-sound" src="./assets/giro-vidro.wav" preload="auto"></audio>
+<audio id="win-sound" src="./assets/vitoria.wav" preload="auto"></audio>
+<script>
+const fullForce = 100;
+const forcePerPress = 5.7;
+const forceLossPerSecond = 6;
+const durationMs = 8000;
+const continueDelayMs = 550;
+const game = document.querySelector('#game');
+const spaceKey = document.querySelector('#space-key');
+const timer = document.querySelector('#timer');
+const seconds = document.querySelector('#seconds');
+const fraction = document.querySelector('#fraction');
+const track = document.querySelector('#track');
+const forceValue = document.querySelector('#force-value');
+const status = document.querySelector('#status');
+const victory = document.querySelector('#victory');
+const failure = document.querySelector('#failure');
+const replay = document.querySelector('#replay');
+const tapSound = document.querySelector('#tap-sound');
+const winSound = document.querySelector('#win-sound');
+let forceOnLastPress = 0;
+let lastPressAt = 0;
+let deadline = 0;
+let frame;
+let releaseKey;
+let showReplay;
+
+function paintTime(remainingMs) {
+  const remaining = Math.max(0, Math.ceil(remainingMs));
+  seconds.textContent = Math.floor(remaining / 1000);
+  fraction.textContent = ',' + String(remaining % 1000).padStart(3, '0');
+  timer.toggleAttribute('data-urgent', remaining > 0 && remaining <= 2000);
+}
+
+function forceAt(now) {
+  const elapsedSeconds = (now - lastPressAt) / 1000;
+  return Math.max(0, forceOnLastPress - elapsedSeconds * forceLossPerSecond);
+}
+
+function paintForce(value) {
+  track.style.setProperty('--progress', value / fullForce);
+  const percent = String(Math.floor(value));
+  if (forceValue.textContent === percent) return;
+  forceValue.textContent = percent;
+  track.setAttribute('aria-valuenow', percent);
+}
+
+function playSound(sound) {
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
+
+function prepare() {
+  cancelAnimationFrame(frame);
+  clearTimeout(releaseKey);
+  clearTimeout(showReplay);
+  forceOnLastPress = 0;
+  lastPressAt = 0;
+  deadline = 0;
+  game.dataset.mode = 'ready';
+  spaceKey.disabled = false;
+  spaceKey.removeAttribute('data-pressed');
+  replay.hidden = true;
+  victory.hidden = true;
+  failure.hidden = true;
+  status.textContent = '';
+  paintTime(durationMs);
+  paintForce(0);
+}
+
+function finish(won) {
+  cancelAnimationFrame(frame);
+  game.dataset.mode = won ? 'won' : 'lost';
+  spaceKey.disabled = true;
+  if (won) {
+    status.textContent = 'Great!';
+    victory.hidden = false;
+    replay.textContent = 'Continue';
+    playSound(winSound);
+    showReplay = setTimeout(() => { replay.hidden = false; }, continueDelayMs);
+    return;
+  }
+
+  paintTime(0);
+  status.textContent = 'Tempo esgotado.';
+  failure.hidden = false;
+  replay.textContent = 'Tentar de novo';
+  replay.hidden = false;
+}
+
+function tick() {
+  const now = performance.now();
+  const remaining = deadline - now;
+  paintForce(forceAt(Math.min(now, deadline)));
+  if (remaining <= 0) {
+    finish(false);
+    return;
+  }
+  paintTime(remaining);
+  frame = requestAnimationFrame(tick);
+}
+
+function registerPress() {
+  const mode = game.dataset.mode;
+  if (mode !== 'ready' && mode !== 'playing') return;
+
+  const now = performance.now();
+  if (mode === 'ready') {
+    deadline = now + durationMs;
+    game.dataset.mode = 'playing';
+    frame = requestAnimationFrame(tick);
+  }
+
+  if (now >= deadline) {
+    paintForce(forceAt(deadline));
+    finish(false);
+    return;
+  }
+
+  forceOnLastPress = Math.min(fullForce, forceAt(now) + forcePerPress);
+  lastPressAt = now;
+  paintForce(forceOnLastPress);
+  if (forceOnLastPress === fullForce) {
+    paintTime(deadline - now);
+    finish(true);
+    return;
+  }
+
+  spaceKey.setAttribute('data-pressed', '');
+  clearTimeout(releaseKey);
+  releaseKey = setTimeout(() => spaceKey.removeAttribute('data-pressed'), 90);
+  playSound(tapSound);
+}
+
+spaceKey.addEventListener('click', registerPress);
+replay.addEventListener('click', () => {
+  prepare();
+  spaceKey.focus({ preventScroll: true });
+});
+document.addEventListener('keydown', event => {
+  if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target === replay && !replay.hidden && !event.repeat) return;
+  event.preventDefault();
+  if (!event.repeat) registerPress();
+});
+tapSound.volume = .55;
+prepare();
+</script>
+</body>
+</html>
